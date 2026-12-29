@@ -1,0 +1,15 @@
+[package]
+name = "kadane_rs"
+version = "0.1.0"
+edition = "2024"
+description = "Rust ports of the kadane_core search kernels over stream-interleaved float32 blocks"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

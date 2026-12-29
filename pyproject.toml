@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kadane-core"
+version = "0.1.0"
+description = "Kadane max-subarray surrogate for boxcar (rectangular-pulse) pulse search."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["numpy", "numba"]
+
+[project.optional-dependencies]
+analysis = ["matplotlib"]  # the area scripts (figures, tables)
+notebook = ["jupyter"]  # 04_publication/src/demonstrations_for_presentation.ipynb
+dev = ["pytest", "ruff", "mypy"]
+
+[tool.setuptools]
+packages = ["kadane_core"]
+
+[[tool.mypy.overrides]]
+# numba and llvmlite ship no type stubs
+module = ["numba", "numba.*", "llvmlite", "llvmlite.*"]
+ignore_missing_imports = true

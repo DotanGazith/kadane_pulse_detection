@@ -1,0 +1,40 @@
+timestamp,cpu_model,method,label,n_bins,n_streams,ring_blocks,ring_mib,repeats,median_ns_per_sample,ci95_lo_ns,ci95_hi_ns
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_rs,"Kadane K=1, Rust",4096,64,96,96.0,15,0.49941,0.48772,0.50647
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K2_rs,"Kadane K=2, Rust",4096,64,96,96.0,15,0.68099,0.66938,0.68766
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_decimate4_rs,"Decimated Kadane f=4, Rust",4096,64,96,96.0,15,0.50243,0.49526,0.5106
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,gate_rs,"Kadane bound gate, Rust",4096,64,96,96.0,15,0.27604,0.27137,0.28545
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,sigproc_seek_rs,"SIGPROC seek (half-shifted pow-2), Rust",4096,64,96,96.0,15,0.62945,0.61267,0.6431
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,igrid_ig1_rs,"IGRID IG(1) (Adamek & Armour 2020), Rust",4096,64,96,96.0,15,1.7856,1.7845,1.7947
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,astroaccelerate_boxdit_rs,"AstroAccelerate BoxDIT, Rust",4096,64,96,96.0,15,3.3012,3.292,3.3079
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,power2_rs,"Heimdall / pow-2, Rust",4096,64,96,96.0,15,1.4618,1.4376,1.4797
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_rs,"riptide 1.5x (1..94), Rust",4096,64,96,96.0,15,1.6336,1.6279,1.6588
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_cap128_rs,"Geometric 1.5x (+128), Rust",4096,64,96,96.0,15,1.9067,1.8957,1.9369
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,presto128_rs,"PRESTO downfact (1..100), Rust",4096,64,96,96.0,15,1.6619,1.6403,1.6701
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,dense128_rs,"Dense 1..128 (exact / scaled FREDDA), Rust",4096,64,96,96.0,15,6.0992,6.0902,6.109
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,decimated_power2_rs,"Aligned pow-2 (legacy), Rust",4096,64,96,96.0,15,0.54064,0.53308,0.54939
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_rs,"Kadane K=1, Rust",8192,64,48,96.0,15,0.34259,0.33581,0.35712
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K2_rs,"Kadane K=2, Rust",8192,64,48,96.0,15,0.44447,0.44298,0.44872
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_decimate4_rs,"Decimated Kadane f=4, Rust",8192,64,48,96.0,15,0.35735,0.35167,0.36235
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,gate_rs,"Kadane bound gate, Rust",8192,64,48,96.0,15,0.24241,0.23433,0.247
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,sigproc_seek_rs,"SIGPROC seek (half-shifted pow-2), Rust",8192,64,48,96.0,15,0.4951,0.49196,0.50396
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,igrid_ig1_rs,"IGRID IG(1) (Adamek & Armour 2020), Rust",8192,64,48,96.0,15,1.5288,1.5255,1.5378
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,astroaccelerate_boxdit_rs,"AstroAccelerate BoxDIT, Rust",8192,64,48,96.0,15,2.9196,2.9063,2.9292
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,power2_rs,"Heimdall / pow-2, Rust",8192,64,48,96.0,15,1.247,1.2367,1.2601
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_rs,"riptide 1.5x (1..94), Rust",8192,64,48,96.0,15,1.4711,1.4493,1.4856
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_cap128_rs,"Geometric 1.5x (+128), Rust",8192,64,48,96.0,15,1.7163,1.7004,1.7367
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,presto128_rs,"PRESTO downfact (1..100), Rust",8192,64,48,96.0,15,1.5004,1.4926,1.5148
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,dense128_rs,"Dense 1..128 (exact / scaled FREDDA), Rust",8192,64,48,96.0,15,5.6056,5.5975,5.6112
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,decimated_power2_rs,"Aligned pow-2 (legacy), Rust",8192,64,48,96.0,15,0.44573,0.44334,0.45952
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_rs,"Kadane K=1, Rust",16384,64,24,96.0,15,0.2614,0.25643,0.27462
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K2_rs,"Kadane K=2, Rust",16384,64,24,96.0,15,0.32405,0.31946,0.32829
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,K1_decimate4_rs,"Decimated Kadane f=4, Rust",16384,64,24,96.0,15,0.28461,0.28101,0.29535
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,gate_rs,"Kadane bound gate, Rust",16384,64,24,96.0,15,0.19996,0.19582,0.2026
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,sigproc_seek_rs,"SIGPROC seek (half-shifted pow-2), Rust",16384,64,24,96.0,15,0.43137,0.41934,0.43786
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,igrid_ig1_rs,"IGRID IG(1) (Adamek & Armour 2020), Rust",16384,64,24,96.0,15,1.3705,1.3627,1.3846
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,astroaccelerate_boxdit_rs,"AstroAccelerate BoxDIT, Rust",16384,64,24,96.0,15,2.6865,2.6746,2.69
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,power2_rs,"Heimdall / pow-2, Rust",16384,64,24,96.0,15,1.1679,1.1646,1.1757
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_rs,"riptide 1.5x (1..94), Rust",16384,64,24,96.0,15,1.3844,1.3763,1.3938
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,geometric1p5_cap128_rs,"Geometric 1.5x (+128), Rust",16384,64,24,96.0,15,1.6145,1.606,1.6311
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,presto128_rs,"PRESTO downfact (1..100), Rust",16384,64,24,96.0,15,1.4107,1.3973,1.4218
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,dense128_rs,"Dense 1..128 (exact / scaled FREDDA), Rust",16384,64,24,96.0,15,5.3297,5.3177,5.3572
+2026-12-16T19:33:26Z,AMD EPYC 9654 96-Core Processor,decimated_power2_rs,"Aligned pow-2 (legacy), Rust",16384,64,24,96.0,15,0.4015,0.39439,0.40802

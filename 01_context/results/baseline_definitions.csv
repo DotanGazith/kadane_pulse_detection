@@ -1,0 +1,7 @@
+bank,generator,parameters,boundary,n_widths,max_width,widths_preview,role
+heimdall_power2_default,generate_heimdall_width_trials,boxcar_max=64,linear_or_circular,7,64,1 2 4 8 16 32 64,logarithmic production-style width bank
+fredda_consecutive_default,generate_fredda_width_trials,boxcar_max=32,linear_or_circular,32,32,1 2 3 4 5 6 7 8 9 10 ...,dense consecutive trial-width bank
+power2,generate_power2_width_trials,max_width=64,linear_or_circular,7,64,1 2 4 8 16 32 64,explicit power-of-two trial-width bank
+consecutive,generate_consecutive_width_trials,max_width=16,linear_or_circular,16,16,1 2 3 4 5 6 7 8 9 10 ...,explicit dense trial-width bank
+power2_decimate,single_pulse_snr_decimate,max_width=64,linear,7,64,1 2 4 8 16 32 64,"power-of-two widths at the offsets of their own grid only; the stream is halved between widths, N + N/2 + ... < 2N work"
+geometric,generate_geometric_width_trials,max_width=128 ratio=1.5,linear_or_circular,12,94,1 2 3 4 6 9 13 19 28 42 ...,"riptide / CoherentSearch.jl geometric trial-width bank, w -> max(floor(1.5 w), w + 1)"

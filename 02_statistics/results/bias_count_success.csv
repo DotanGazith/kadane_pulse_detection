@@ -1,0 +1,9 @@
+calibration_scenario,calibration_snr_inj,k,eval_scenario,eval_snr_inj,matched,n_widths,trials_per_cell,n_cells,n_trials,overall_success_rate,median_cell_success_rate,worst_cell_success_rate,worst_width,selection_score
+FRB,10.0,1,FRB,10.0,1,128,256,128,32768,0.990692138671875,1.0,0.65625,1,0.65625
+FRB,10.0,2,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,3,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,4,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,5,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,6,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,7,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0
+FRB,10.0,8,FRB,10.0,1,128,256,128,32768,1.0,1.0,1.0,1,1.0

@@ -1,0 +1,6 @@
+boxes W=128: 65536 streams, 36148 detected in float64; decisions differ 0, windows differ 0 (both detected); dense max - eta where decisions differ: []
+boxes W=1024: 65536 streams, 37641 detected in float64; decisions differ 0, windows differ 0 (both detected); dense max - eta where decisions differ: []
+noise N=98304 W=128: detections float64 0, float32 0, decisions differ 0, windows differ 0
+noise N=98304 W=1024: detections float64 0, float32 0, decisions differ 0, windows differ 0
+noise N=1048576 W=128: detections float64 0, float32 0, decisions differ 0, windows differ 0
+noise N=1048576 W=1024: detections float64 0, float32 0, decisions differ 0, windows differ 0

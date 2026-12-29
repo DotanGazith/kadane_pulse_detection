@@ -1,0 +1,7 @@
+width_max,scenario,snr_inj,decimation_factor,bucket_index,stream,width_index_start,width_index_end,width_start,width_end,selected_bias_index,selected_bias,bucket_success_rate,overall_success_rate,worst_cell_success_rate
+128,FRB,10.0,2,1,stream,0,9,1,10,39,1.9264452457427979,1.0,1.0,1.0
+128,FRB,10.0,2,2,decimated,10,127,11,128,29,0.9699260592460632,1.0,1.0,1.0
+128,FRB,10.0,3,1,stream,0,10,1,11,39,1.9264452457427979,1.0,1.0,1.0
+128,FRB,10.0,3,2,decimated,11,127,12,128,31,1.1126081943511963,1.0,1.0,1.0
+128,FRB,10.0,4,1,stream,0,11,1,12,39,1.9264452457427979,1.0,1.0,1.0
+128,FRB,10.0,4,2,decimated,12,127,13,128,33,1.2762796878814697,1.0,1.0,1.0

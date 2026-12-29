@@ -1,0 +1,16 @@
+experiment,method,bank_key,timing_key,family,calibration_snr,bank_kind,n_passes,scenario,snr_inj,threshold_snr,n_trials,acceptance_fraction,overall_recovery_fraction,worst_width_recovery_fraction,worst_width,mean_snr_ratio,median_snr_ratio,worst_width_mean_snr_ratio,same_window_as_oracle,mean_flagged_ends_per_trial
+bank_comparison,boxcar_sigproc_seek_max128,sigproc_seek,sigproc_seek,decimated,,decimate,2.9844,FRB,10,8.0,32768,0.7040673814486152,0.861175537109375,0.71875,4,0.8643527295873381,0.8640069123571377,0.8391458013691565,,
+bank_comparison,boxcar_igrid_ig1_max128,igrid_ig1,igrid_ig1,decimated,,decimate,6.9062,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.938851484147792,0.9392218701732532,0.9156603330448776,,
+bank_comparison,boxcar_astroaccelerate_boxdit_max128,astroaccelerate_boxdit,astroaccelerate_boxdit,decimated,,decimate,44.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.9914871518438542,0.9942813264526504,0.9836146190680737,,
+bank_comparison,boxcar_power2_max128,heimdall_power2,power2,full_offset,,boxcar,8.0,FRB,10,8.0,32768,0.7040673814486152,0.999969482421875,0.99609375,45,0.945709849193672,0.9498979584795323,0.9033040779048455,,
+bank_comparison,boxcar_geometric1p5_max128,riptide_1p5,geometric1p5,full_offset,,boxcar,12.0,FRB,10,8.0,32768,0.7040673814486152,0.999969482421875,0.99609375,125,0.9631437265768894,0.9686606563924693,0.9032848514163007,,
+bank_comparison,boxcar_geometric1p5_cap128,geometric_1p5_cap128,geometric1p5_cap128,full_offset,,boxcar,13.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.9713999970636401,0.9752360813877229,0.9470743085558788,,
+bank_comparison,boxcar_presto_downfact_max128,presto_downfact,presto128,full_offset,,boxcar,12.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.9665574036022403,0.9711608914221137,0.9216977485332636,,
+bank_comparison,boxcar_dense,dense128,dense128,full_offset,,reference,128.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,1.0,1.0,1.0,,
+bank_comparison,boxcar_power2_decimate_max128,decimated_power2,decimated_power2,decimated,,decimate,1.9922,FRB,10,8.0,32768,0.7040673814486152,0.534637451171875,0.3828125,67,0.8041966470574832,0.8032423335577632,0.7788012003096704,,
+bank_comparison,kadane_K1,kadane_K1,K1,kadane,matched,kadane,1.0,FRB,10,8.0,32768,0.7040673814486152,0.989349365234375,0.58203125,1,0.9818056110001602,0.9992406153380543,0.8626907855911587,,
+bank_comparison,kadane_K2,kadane_K2,K2,kadane,matched,kadane,2.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.9963019912851818,0.9999999046325775,0.9823458910305286,,
+bank_comparison,kadane_K1_decimate4,kadane_K1_decimate4,K1_decimate4,kadane,matched,kadane_decimate,1.25,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.981736828308117,0.9852950122483568,0.95966008616332,,
+bank_comparison,kadane_K2_eta8,kadane_K2_eta8,K2,kadane_eta8,eta8_dp,kadane,2.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,0.9981594182078881,0.9999999059906606,0.9897904466746132,,
+bank_comparison,kadane_K1_decimate4_eta8,kadane_K1_decimate4_eta8,K1_decimate4,kadane_eta8,eta8_dp,kadane_decimate,1.25,FRB,10,8.0,32768,0.7040673814486152,0.99993896484375,0.9921875,1,0.9846297925955303,0.9879453649716237,0.9668757397797445,,
+bank_comparison,kadane_gate,kadane_gate,gate,kadane_gate,analytic,kadane_gate,1.0,FRB,10,8.0,32768,0.7040673814486152,1.0,1.0,1,1.0000000002156177,1.0,0.9999999718739734,,93.3760986328125

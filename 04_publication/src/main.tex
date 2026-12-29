@@ -1,0 +1,981 @@
+\documentclass[fleqn,usenatbib]{mnras}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{algpseudocode}
+% \usepackage{todonotes}
+% \usepackage{lineno}  % referee copy; remove together with \linenumbers below for the accepted version
+\graphicspath{{./}{../results/}}
+\newcounter{algorithm}
+\renewcommand{\thealgorithm}{\arabic{algorithm}}
+\newcommand{\snr}{\mathrm{SNR}}
+\newcommand{\Wmax}{W_{\max}}
+\usepackage{xcolor}
+
+\title[Kadane's algorithm for boxcar pulse search]{Kadane's algorithm for fast boxcar pulse detection}
+
+\author[D. Gazith et al.]{
+Dotan Gazith,$^{1}$\thanks{E-mail: dotan.gazith@weizmann.ac.il}
+Pravir Kumar,$^{1,2}$
+Eran Assaf$^{1}$
+and Barak Zackay$^{1}$
+\\
+$^{1}$Department of Particle Physics and Astrophysics, Weizmann Institute of Science, 76100 Rehovot, Israel\\
+$^{2}$Max-Planck-Institut f\"ur Radioastronomie, Auf dem H\"ugel 69, 53121 Bonn, Germany\\
+}
+
+\date{Accepted XXX. Received YYY; in original form ZZZ}
+\pubyear{2026}
+
+\begin{document}
+\label{firstpage}
+\pagerange{\pageref{firstpage}--\pageref{lastpage}}
+\maketitle
+
+\begin{abstract}
+Searches for fast radio bursts (FRBs) are often limited by computing
+power. A common and computationally expensive component is the boxcar search for a pulse of unknown
+width and arrival time in each beamformed and dedispersed time series. We present a
+surrogate for the boxcar search based on Kadane's algorithm for the maximum-subarray
+sum. Subtracting a bias from the stream turns Kadane's single linear pass into a
+width-penalized search, and a pair of calibrated biases (one full-resolution pass and one $4\times$-decimated pass) covers the full range of pulse
+widths ($1\le w\le 128$). In an injection-recovery simulation, our surrogate recovers all injections, as
+\texttt{Heimdall}'s full-resolution power-of-two boxcar bank nearly does, while
+\texttt{SIGPROC seek}'s decimated power-of-two scan misses 14 per cent of them.
+On a single CPU core, in the same implementation framework, the calibrated pair runs 3.7 times faster than \texttt{Heimdall}'s bank.
+It runs 1.3 times faster than \texttt{SIGPROC seek}'s scan, amounting to a 47 per cent increase in search recoveries
+per unit run time.
+
+\end{abstract}
+
+\begin{keywords}
+methods: data analysis -- methods: numerical -- methods: statistical --
+pulsars: general -- transients: fast radio bursts
+\end{keywords}
+
+% \linenumbers
+
+\section{Introduction}
+Radio astronomy has contributed to and benefited from the development of
+digital signal processing techniques \citep{price_introduction_2016}. This is
+especially visible in fast radio burst (FRB) searches, where high-time-resolution
+data are beamformed, dedispersed, and searched in real time
+\citep{chimefrb_system_2018, macquart_commensal_2010, petroff_fast_2022}. Compute capacity is therefore a limiting resource: every
+additional sky beam, dispersion-measure trial, time sample, pulse width, and phase
+offset competes for the same throughput budget. Once fast algorithms reduce the cost of dedispersion \citep{zackay_accurate_2017}, the boxcar search for pulses becomes a substantial part of this budget \citep{adamek_singlepulse_2020}.
+%The boxcar search for pulses is a common and substantial part of this budget (K.~Bannister, private communication).
+
+In typical FRB and time-domain pulsar searches, the data are first beamformed, dedispersed (and folded in the pulsar case), and then searched for a pulse of unknown width and arrival time in each resulting time series \citep{cordes_searches_2003, lorimer_handbook_2004}. The standard procedure convolves
+the series with boxcar (top-hat) filters of several widths and normalizes each by the
+square root of its width, so that the statistic for a window of width $w$ and sum $S$
+is $S/\sqrt{w}$ \citep{cordes_searches_2003}. With prefix sums, one width costs
+$\mathcal{O}(N)$ operations for $N$ samples, and a bank of $N_w$ widths costs
+$\mathcal{O}(N N_w)$. To maximize sensitivity this scan should cover all possible pulse
+widths and offsets. In practice, the width axis is thinned to reduce the computational
+load: \texttt{Heimdall} uses power-of-two widths \citep{barsdell_accelerating_2012,
+barsdell_heimdall_2024}, the \texttt{PRESTO} single-pulse search uses a short list of
+widths that grows geometrically \citep{ransom_new_2001, ransom_presto_2011}, the fast-folding
+pulsar search package \texttt{riptide} uses widths that grow by a factor 1.5
+\citep{morello_optimal_2020}, and other GPU
+pipelines such as \texttt{AstroAccelerate} combine multi-width boxcar banks with decimation of the
+time series \citep{adamek_singlepulse_2020}.
+Taken to its limit, pairwise decimation \citep{cordes_searches_2003} provides a low-cost baseline: in \texttt{SIGPROC seek}'s half-shifted variant \citep{lorimer_sigproc_2011, keane_fast_2015}, the stream is scored at width one, then repeatedly smoothed by summing every adjacent pair, scored, and halved by keeping every second sample, so that each power-of-two width $w$ is tested only at starts spaced by $w/2$ and the whole scan scores fewer than $3N$ windows. \texttt{FREDDA} \citep{bannister_fredda_2019,
+bannister_single_2019, qiu_systematic_2023} takes the opposite approach of consecutive
+integer widths up to a modest maximum. 
+
+All of these choices cost sensitivity: a box of
+width $w$ scored with a trial width $w'$ recovers only the fraction $\min(w,w')/\sqrt{w
+w'}$ of its SNR, so a power-of-two grid retains only $2^{-1/4}\simeq 0.84$ midway
+between trials (for a single noiseless rectangular pulse), and a truncated consecutive grid retains only $\sqrt{W_{\rm cut}/w}$
+for every box wider than its cut-off $W_{\rm cut}$ \citep{keane_fast_2015,
+adamek_singlepulse_2020, rajwade_needle_2024}. \texttt{SIGPROC seek} gives up offsets as
+well as widths. A box of power-of-two width $w$ can lie $w/4$ from the nearest start of the grid at its own width, so
+the best window overlaps it by only $3w/4$ and keeps only $3/4$ of the SNR.
+
+Practical searches face additional challenges such as red noise and radio-frequency
+interference (RFI), which production pipelines handle in different ways; for example,
+\texttt{riptide} keeps its trial-width periodograms separate to control red noise. Here we focus on the
+idealized problem of detecting a single rectangular pulse in white noise.
+
+%Practical searches are further complicated by various concerns, which are handled in production pipelines, such as \texttt{riptide} \citep{morello_optimal_2020}, in different ways, such as keeping its trial-width periodograms separate to control red-noise and interference. However, in this work we focus on the single, rectangular pulse detection problem, and do not attempt to mitigate red-noise or interference.
+
+In this work we present a method for efficient boxcar detection that leverages Kadane's
+algorithm for the maximum-subarray sum \citep{bentley_programming_1984, kadane_two_2023}. Kadane's
+algorithm finds, in a single pass, the contiguous interval with the largest sum, for
+any width and any offset. Maximum-sum scans of this kind are used in several fields.
+They find high-scoring segments of biological sequences \citep{karlin_methods_1990},
+maximum-sum rectangles in data tables \citep{takaoka_efficient_2002}, and change points
+through the cumulative-sum (CUSUM) statistic \citep{page_continuous_1954}.
+Exact algorithms for the maximum-SNR search itself were developed for DNA copy-number data,
+running in $\mathcal{O}(N\log N)$ \citep{bernholt_algorithm_2006} and $\mathcal{O}(N)$ time
+\citep{bernholt_constrained_2009}. Here we use
+Kadane's algorithm as a fast surrogate for the exact boxcar search. By subtracting a
+tunable bias from the stream before the pass
+we turn this maximum-sum search into a width-penalized search that approximates the
+maximum-SNR search, and by using a small bank of calibrated biases we cover the whole
+width range with a few linear passes. The candidate windows returned by the biased
+passes are then re-scored with their exact boxcar SNR. The method is therefore a
+one-sided surrogate: it can miss a fraction of the SNR that the exhaustive search would
+recover, but it cannot manufacture a detection. Recovery, not false-alarm rate, is the
+figure of merit throughout.
+
+We can also use a biased pass as the first stage of a multistage search, as in the
+filter-and-refine searches of \citet{faloutsos_fast_1994}. The pass flags the
+samples at which a window could reach the detection threshold, and scoring only these
+samples gives the optimal recovery of the boxcar search, at a run time that depends on the
+noise. We also derive an exact algorithm in Appendix~\ref{app:exact}, using similar dynamic
+programming concepts, but it is outperformed by the approximate variants.
+
+The paper is organized as a chain of increasingly quantitative statements about this
+surrogate. Section~\ref{sec:methods} defines the problem, recalls Kadane's algorithm,
+highlights the appropriate adjustments to the algorithm and its limitations, states the
+one-sided principle, explains our objective when selecting a bank of biases, and
+describes further optimizations using decimated Kadane passes and Kadane in a multistage search.
+Section~\ref{sec:simulation} describes the Monte Carlo protocol.
+Section~\ref{sec:results} reports the calibration, the recovery of the resulting banks,
+a paired comparison with commonly used width banks, and the measured run time.
+Section~\ref{sec:discussion} summarizes our conclusions and discusses practical extensions and limitations.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Problem setup and notation}\label{subsec:setup}
+We model the observed one-dimensional stream $x_t$ ($t=1,\ldots,N$) as white Gaussian
+noise with a possible embedded rectangular pulse. Under the null hypothesis, $x_t=n_t$
+with $n_t\sim\mathcal{N}(0,1)$. Under the signal hypothesis,
+\begin{equation}
+	x_t=n_t + \frac{A}{\sqrt{w}}\,\mathbf{1}_{[i,j]}(t),
+	\label{eq:signal_model}
+\end{equation}
+where $\mathbf{1}_{[i,j]}(t)$ is 1 inside the interval
+$[i,j]$, of width $w=j-i+1$, and 0 outside, so that the box template $\mathbf{1}_{[i,j]}(t)/\sqrt{w}$ has unit norm, and $A$ is the
+signal strength. The box amplitude, its height per sample, is $A/\sqrt{w}$. For any
+candidate interval $[i,j]$ we define the integrated signal
+\begin{equation}
+	S(i,j)=\sum_{t=i}^{j} x_t .
+	\label{eq:window_sum}
+\end{equation}
+For a fixed interval and a known signal strength the two hypotheses are simple, and the
+Neyman--Pearson lemma \citep{neyman_problem_1933} proves that the likelihood ratio is
+the most powerful test. 
+In white Gaussian noise its logarithm is $A\,S(i,j)/\sqrt{w}-\tfrac{1}{2}A^{2}$, which
+is monotone in the projection $S(i,j)/\sqrt{w}$ of the stream onto the template for $A>0$.
+Because the template has unit norm, this projection puts intervals of different widths
+on the same footing. Maximizing it over all unknown intervals $(i,j)$ yields the
+generalized likelihood ratio test: we evaluate all candidate boxes (all start/end
+pairs $(i,j)$, or equivalently all offset/width pairs) and select the interval that
+maximizes
+%In white Gaussian noise its logarithm is $A\,S(i,j)/\sqrt{w}-\tfrac12A^{2}$, monotone in the projection of the stream on the template, $S(i,j)/\sqrt{w}$, so that projection is the statistic of the interval, and the unit norm of the template puts intervals of different widths on the same footing. The detection objective is therefore to evaluate all candidate boxes (all start/end pairs $(i,j)$, or equivalently all offset/width pairs) and select the interval that maximizes
+\begin{equation}
+	\snr(i,j)=\frac{S(i,j)}{\sqrt{w}} .
+	\label{eq:box_snr}
+\end{equation}
+For the injected interval $[i,j]$, $\snr(i,j)$ is a normal variable with variance $1$ and mean $0$ or $A$ under the null and signal hypotheses, respectively.
+%Under the null and signal hypotheses, $\snr(i,j)$ is a normal variable with variance $1$ and mean $0$ and $A$ accordingly.
+
+We seek a fast surrogate for this exhaustive maximization. We tune it for signals of
+$\snr$ $\eta$, near the detection threshold, and count a signal as recovered when the
+surrogate reports it with an $\snr$ of at least $\eta-\delta$, where $\delta$ is a small
+tolerance. This is our success criterion throughout.
+
+We call the exhaustive maximization of
+equation~(\ref{eq:box_snr}) over a dense bank of widths $1,\ldots,\Wmax$ and all
+offsets the \emph{dense boxcar search}. We treat the stream as linear (windows do not wrap around the ends), as appropriate for single-pulse searches in dedispersed time series. Circular variants of the Kadane kernels, relevant for folded pulsar profiles, are described in Appendix~\ref{app:circular}.
+
+\subsection{Kadane's algorithm for the maximum-subarray sum}
+Maximizing $S(i,j)$ over all intervals is a classic problem. With prefix sums, an exhaustive search over all $(i,j)$ pairs costs $\mathcal{O}(N^2)$ operations (versus $\mathcal{O}(N^3)$ naively), and capping the width at $\Wmax$ lowers this to $\mathcal{O}(N\Wmax)$.
+%A brute-force search over all $(i,j)$ pairs is $\mathcal{O}(N^2)$, even with prefix sums. Capping the width at $\Wmax$ lowers it to $\mathcal{O}(N\Wmax)$. 
+Kadane's algorithm \citep{bentley_programming_1984, kadane_two_2023} solves it
+in a single pass, in $\mathcal{O}(N)$ time and $\mathcal{O}(1)$ memory. It maintains a
+running sum $M_{\rm current}$ of the best interval that ends at the current sample and
+resets it to zero whenever it becomes negative: a prefix with a negative sum can only
+lower the sum of any interval that contains it, so discarding it never loses the
+optimum \citep{gries_note_1982}. The procedure is given in Algorithm~\ref{alg:kadane}.
+It tracks the start of the current interval alongside the running sum, so it returns
+the maximizing interval and not only its value: the interval is what the verification
+of Section~\ref{subsec:one_sided} re-scores.
+
+\begin{center}
+	\begin{minipage}{0.92\linewidth}
+		\refstepcounter{algorithm}\label{alg:kadane}
+		\textbf{Algorithm~\thealgorithm. Kadane's algorithm for the maximum-subarray
+		sum.} \vspace{0.5em}
+		\begin{algorithmic}[1]
+			\Require Array $x = [x_1, x_2, \ldots, x_N]$
+			\Ensure Interval $[i_{\max}, j_{\max}]$ and sum $M$
+			\State $M_{\text{current}} \gets 0$
+			\State $i_{\text{current}} \gets 1$
+			\State $M \gets -\infty$
+			\State $i_{\max} \gets 1$, $j_{\max} \gets 1$
+			\For{$t = 1$ \textbf{to} $N$}
+			\State $M_{\text{current}} \gets M_{\text{current}} + x_t$
+			\If{$M_{\text{current}} > M$}
+			\State $M \gets M_{\text{current}}$
+			\State $i_{\max} \gets i_{\text{current}}$
+			\State $j_{\max} \gets t$
+			\EndIf
+			\If{$M_{\text{current}} < 0$}
+			\State $M_{\text{current}} \gets 0$
+			\State $i_{\text{current}} \gets t + 1$
+			\EndIf
+			\EndFor
+			\State \Return $[i_{\max}, j_{\max}]$, $M$
+		\end{algorithmic}
+	\end{minipage}
+\end{center}
+
+\subsection{Penalizing width with a bias}
+\label{subsec:geometry}
+Kadane's algorithm is not an $\snr$ test. It maximizes the sum,
+which lacks the $1/\sqrt{w}$ of equation~(\ref{eq:box_snr}), so
+on pure noise it prefers a long excursion to a narrow box of
+high $\snr$. 
+Directly maximizing $S/\sqrt{w}$ in a single pass is not possible with Kadane's recursion, because the non-linear $1/\sqrt{w}$ factor breaks the single-state optimal-substructure property: although non-positive prefixes remain discardable for positive-$\snr$ intervals, a wider positive prefix with lower $\snr$ can overtake a narrower, higher-$\snr$ prefix as new samples are appended.
+We therefore subtract a constant bias $b>0$ from
+every sample before the pass, which turns the sum of an interval
+into
+\begin{equation}
+	\sum_{t=i}^{j}(x_t-b)=S(i,j)-b\,w .
+	\label{eq:biased_sum}
+\end{equation}
+The bias penalizes width linearly, whereas the $\snr$ divides the sum by $\sqrt{w}$, so
+one bias ranks intervals as the $\snr$ does only over a limited range of widths. We
+estimate the limits of that range in two ways, from the noise alone and from the way
+the noise dilutes a real signal. Because only the box with the highest biased sum is
+returned, even with noise only, this maximal biased sum is non-negligible, and in some
+cases it exceeds the sum of a box with a signal we want to detect. On a stream of $N$
+samples this maximum is typically $\ln(2b^{2}N)/(2b)$ (Appendix~\ref{app:floor}), so a
+box of width $w$ and sum $S$ is returned only if
+\begin{equation}
+	S\gtrsim b\,w+\frac{\ln(2b^{2}N)}{2b} .
+	\label{eq:noise_limit}
+\end{equation}
+This limit sets the wide edge of the range, because the penalty $b\,w$ grows linearly
+with width and the sum of a box at fixed $\snr$ only as $\sqrt{w}$.
+With a signal present, the window Kadane returns extends over the noise beside the box
+and lowers its $\snr$. On average the extension adds $1/b^{2}$ samples and a sum of
+$2/b$ (Appendix~\ref{app:dilution}), so the returned window still meets our success criterion $\eta-\delta$ when
+%so the returned window still reaches the success threshold if the injected signal of $\snr$ $\eta$ is recovered with a loss of at most $\delta$,
+\begin{equation}
+	\frac{S+2/b}{\sqrt{w+1/b^{2}}}\gtrsim\eta-\delta .
+	\label{eq:diluted_limit}
+\end{equation}
+This limit sets the narrow edge, because the extension does not grow with width and so
+dilutes a narrow box the most.
+Further discussion and derivations of these limits are in Appendices~\ref{app:served},
+\ref{app:floor} and~\ref{app:dilution}.
+
+\subsection{Verification by re-scoring}
+\label{subsec:one_sided}
+A biased Kadane pass returns the biased sum $M_b$ and the width
+$w_b$ of its interval, and from these we recover the unbiased
+$\snr$ at no extra cost
+\begin{equation}
+	\widehat{\snr}_b = \frac{M_b + b\,w_b}{\sqrt{w_b}}.
+	\label{eq:recovered_snr_pass}
+\end{equation}
+For a bank of biases $\mathcal{B}$, we retain the highest re-scored candidate across all passes,
+%With the generalization to a bank of biases $\mathcal{B}$, where we are interested in the best candidate of all the passes, we have
+\begin{equation}
+	\widehat{\snr}_{\mathcal{B}}=\max_{b\in\mathcal{B}}\widehat{\snr}_b .
+	\label{eq:recovered_snr}
+\end{equation}
+This re-scoring verifies the answer of the biased search, and it makes the error of the
+surrogate one-sided. Equation~(\ref{eq:recovered_snr}) is equation~(\ref{eq:box_snr})
+evaluated on the $|\mathcal{B}|$ intervals the biased passes return, a handful of the
+intervals examined by an unconstrained dense search over all widths $1\le w\le N$, so $\widehat{\snr}_{\mathcal{B}}\le\snr_{\rm uncapped}$. Because Algorithm~\ref{alg:kadane} has no explicit upper width cap, an injected pulse near $w=\Wmax$ can extend past $\Wmax$ and exceed the $\Wmax$-capped $\snr_{\rm dense}$ (strict $\widehat{\snr}_{\mathcal{B}}\le\snr_{\rm dense}$ holds for width-capped variants). A candidate that passes a threshold on
+$\widehat{\snr}_{\mathcal{B}}$ would have passed the same threshold in the unconstrained dense
+search, so the surrogate cannot raise the false-alarm rate. What it can do is miss:
+return an interval whose $\snr$ falls below that of the box the dense search would have
+found. The calibration therefore has a single quantity to measure, the rate of these
+false negatives, as a function of pulse width and of the bank.
+
+\subsection{The bank optimization objective}
+\label{subsec:objective}
+%Because we look for a fast, approximate surrogate for the dense boxcar search, a reasonable objective is to maximize the recovery. When a signal of $\snr$ $\eta$ is injected, we desire to recover it with a $\snr$ of at least $\eta-\delta$.
+
+Because we seek a fast surrogate for the dense boxcar search, we optimize the bias bank to maximize recovery under our success criterion ($\widehat{\snr}\ge\eta-\delta$ for a signal injected at $\snr$ $\eta$). The single-bias recovery rate of injections
+of width $w$ and $\snr$ $\eta$
+\begin{equation}
+	R(w,b)=\Pr\bigl[\widehat{\snr}_b\ge\eta-\delta\bigr],
+	\label{eq:single_bias_rate}
+\end{equation}
+is the basic calibration product. A natural objective, prioritizing uniform recovery
+over mean recovery rate, is the worst-width recovery of a bank $\mathcal{B}$
+\begin{equation}
+	\mathcal{J}(\mathcal{B})=\min_{w=1,\ldots,\Wmax}\Pr\bigl[\widehat{\snr}_{\mathcal{B}}\ge\eta-\delta\bigr] .
+	\label{eq:objective}
+\end{equation}
+Evaluating this objective directly requires the joint outcome of all biases on every trial, so we instead maximize a tractable lower bound that depends only on $R(w,b)$,
+%But this objective is somewhat hard to optimize directly, and we will use a lower bound on it, that uses $R(w,b)$ only
+\begin{equation}
+	\mathcal{J}(\mathcal{B})\ge\min_{w=1,\ldots,\Wmax}\max_{b\in\mathcal{B}}R(w,b),
+	\label{eq:objective_bound}
+\end{equation}
+where the difference is that the right-hand side ignores the possibility that two
+biases will recover complementary signals at the same width. Given $R(w,b)$, we can
+find the bank $\mathcal{B}$ that optimizes the right-hand side of
+equation~(\ref{eq:objective_bound}) by dynamic programming, as described in
+Appendix~\ref{app:dp}, utilizing the contiguity of widths a given bias serves.
+
+\subsection{Decimated banks}
+\label{subsec:decimation}
+A smoother transition between bank sizes is possible by
+decimation. In this variant, we can add a biased Kadane pass
+on a stream decimated by a factor $f$, and the bias is applied
+to the decimated stream. 
+Specifically, we sum consecutive blocks of $f$ samples and scale by $1/\sqrt{f}$ to
+preserve unit noise variance, so a window of $w$ decimated samples re-scores to the
+exact boxcar $\snr$ of the $fw$ underlying samples and keeps the surrogate one-sided.
+This way we lose some resolution in
+the offset and width, but can use an additional bias at
+approximately $1/f$ of the cost of a full pass. In general we can
+have a $\mathcal{K}=K_1^{(f_1)}+K_2^{(f_2)}+\ldots$ bank,
+where $K_i$ is the number of biases applied to a stream
+decimated by $f_i$ (dropping $f_i=1$ in the notation). A bank
+of $K$ biases on the full stream is then $\mathcal{K}=K$, as
+in Appendix~\ref{app:dp}. In this work we use only one
+decimated bank, $\mathcal{K}=1+1^{(4)}$, with one bias on the
+full stream and one on the stream decimated by 4.
+Its width split and two biases are selected by the same dynamic program as
+$\mathcal{K}=2$ (Appendix~\ref{app:dp}), with the wide bucket scored from the
+decimated-stream recovery table.
+
+
+\subsection{A multistage search with a Kadane gate}
+\label{subsec:gates}
+A biased pass can also serve as the first stage of a multistage search that returns every
+detection of the dense search, as the filter-and-refine searches of
+\citet{faloutsos_fast_1994} do. Consider an interval of width $w\le\Wmax$ that meets the
+success criterion, so that its sum is $S\ge(\eta-\delta)\sqrt{w}$. Its biased sum,
+equation~(\ref{eq:biased_sum}), is then at least $(\eta-\delta)\sqrt{w}-b\,w$. After the last
+sample of the interval, the running sum $M_{\rm current}$ of Algorithm~\ref{alg:kadane}, run on $x_t-b$, is
+at least this biased sum, so whatever the width of the interval,
+\begin{equation}
+	M_{\rm current}\ \ge\ \min_{1\le w\le\Wmax}\bigl[(\eta-\delta)\sqrt{w}-b\,w\bigr]\equiv M_{\rm cut} .
+	\label{eq:gate_cut}
+\end{equation}
+In the first stage, a pass that we call a gate flags every sample with
+$M_{\rm current}\ge M_{\rm cut}$. In exact arithmetic it therefore flags the last sample of every interval we want
+to detect. In the second stage we compute equation~(\ref{eq:box_snr}) only for the intervals
+of width $1\le w\le\Wmax$ that end at the flagged samples.
+
+The second stage is fast only if the gate flags few samples. On Gaussian noise
+$M_{\rm current}$ is the reflected walk of Appendix~\ref{app:floor}, whose continuous-time stationary exceedance probability is $e^{-2bM_{\rm cut}}$ (Appendix~\ref{app:dilution}). We set
+$b=(\eta-\delta)/(1+\sqrt{\Wmax})$, which makes this estimate smallest. The bracket in equation~(\ref{eq:gate_cut}) is concave in $\sqrt{w}$, so its
+minimum lies at $w=1$ or $w=\Wmax$. This bias makes the cut equal at both ends, and the cut value is
+\begin{equation}
+	M_{\rm cut}=\frac{(\eta-\delta)\sqrt{\Wmax}}{1+\sqrt{\Wmax}} .
+	\label{eq:gate_cut_value}
+\end{equation}
+With the parameters of
+Table~\ref{tab:protocol} the estimate is $7.1\times10^{-5}$, about twice the $3.4\times10^{-5}$ we
+measured, because it ignores the overshoot of the discrete steps (Appendix~\ref{app:floor}). Because $2bM_{\rm cut}\propto(\eta-\delta)^{2}/\sqrt{\Wmax}$, larger $\Wmax$ or lower thresholds require partitioning $[1,\Wmax]$ into multiple bias buckets even on white Gaussian noise (and the same cutoff form extends directly to width-dependent noise standard deviations $\sigma(w)$). On real data the fraction depends strongly on the noise, since
+radio-frequency interference (RFI) and baseline drifts raise the running sum. We therefore do
+not analyse the gate further.
+
+\section{Simulation protocol}
+\label{sec:simulation}
+Both the calibration of the banks and their comparison with
+standard boxcar banks are done using Monte Carlo simulations, in
+which we inject signals into simulated noise and measure the
+recovery of the various banks. The parameters of the simulation
+are summarized in Table~\ref{tab:protocol}. A few details are
+worth highlighting:
+\begin{itemize}
+	\item The signals are injected such that the $\snr$ of the box at the chosen
+	      interval is exactly $\eta$ by adjusting the amplitude according to the
+	      specific noise realization.
+	\item Draws whose $\snr_{\rm dense}$ exceeds $\eta$ by more than a
+	      tolerance $\varepsilon$ are rejected and re-injected, to avoid calibration and
+	      comparison on overly favourable noise realizations.
+	\item When estimating $R(w,b)$, the candidate biases are evaluated on the same noise and
+	      injected signal realizations.
+\end{itemize}
+
+\begin{table}
+	\centering
+	\caption{Parameters of the Monte Carlo simulation, covering the noise, the injected
+	signals, the bias grid and the numbers of trials.}
+	\label{tab:protocol}
+	\begin{tabular}{ll}
+		\hline
+		Quantity & Value \\
+		\hline
+		Stream length $N$ & 4096 samples \\
+		Noise & $n_t\sim\mathcal{N}(0,1)$ \\
+		Injected widths & $w=1,\ldots,\Wmax$; $\Wmax=128$ \\
+		Box start & uniform where the box fits \\
+		Design point (FRB-like) & $\eta=10$, $\delta=2$ \\
+		Candidate biases & 64 log-spaced, $0.13$--$10$ \\
+		\hline
+		Success rule & $\widehat{\snr}\ge\eta-\delta=8$ \\
+		Dense-excess tolerance $\varepsilon$ & 0.2 units of $\snr$ \\
+		Acceptance rate & 70 per cent \\
+		\hline
+		Calibration trials & 256 per width; $32\,768$ in all \\
+		Comparison trials & 256 per width, fresh seed; $32\,768$ \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{The operating band}
+\label{subsec:band_results}
+\begin{figure}
+	\centering
+	\includegraphics[width=\columnwidth]{fig1_calibration.pdf}
+	\caption{Calibration results. The colour is the single-bias recovery rate $R(w,b)$
+	as a function of injected width and bias. The red curves are the estimates of
+	Section~\ref{subsec:geometry} and Appendix~\ref{app:served}, the noise-floor limits
+	(dashed) and the dilution edge (dotted). The white circles are the two biases of
+	the $\mathcal{K}=2$ bank, with bars over their buckets.}
+	\label{fig:calibration_heatmap}
+\end{figure}
+
+The primary result of the simulation is the single-bias recovery rate $R(w,b)$ shown in
+Figure~\ref{fig:calibration_heatmap}. It shows a diagonal band in which a single bias recovers the injected signals reliably. The strip is of nearly
+constant logarithmic thickness, its edges are well described by the estimates of
+Section~\ref{subsec:geometry} and they all scale as $b\propto w^{-1/2}$. The strip's
+width is $\sim 30$--$40$-fold in pulse width at $\ge 90$ per cent recovery, so a single bias is almost enough to cover the whole range
+of widths.
+
+\subsection{Bias banks}
+\label{subsec:banks}
+\begin{table*}
+	\centering
+	\caption{Summary of the calibration, paired comparison and run-time measurements.
+	\texttt{Heimdall} \citep{barsdell_heimdall_2024}, \texttt{SIGPROC seek} \citep{lorimer_sigproc_2011, keane_fast_2015}
+	and the geometric $1.5\times$ boxcar bank, whose widths grow by a factor 1.5 as in \texttt{riptide} \citep{morello_optimal_2020}
+	and end at 128, are the commonly used benchmarks. The Kadane banks are $\mathcal{K}=1$, $\mathcal{K}=2$ and
+	$\mathcal{K}=1+1^{(4)}$ (Section~\ref{subsec:decimation}). Recoveries are fractions
+	of trials with $\widehat{\snr}\ge\eta-\delta$, on the comparison trials except in
+	the last column, and the $\snr$ ratio is $\widehat{\snr}/\snr_{\rm dense}$. Run
+	times are those of Section~\ref{subsec:runtime}.}
+	\label{tab:banks}
+	\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llccccc}
+		\hline
+		Method & Bank & Worst-width & ns per & Mean & Mean & Calibration worst- \\
+		& (widths: bias $b$) & recovery$^a$ & stream-sample & recovery$^a$ & $\snr$ ratio & width recovery$^a$ \\
+		\hline
+		\texttt{Heimdall}\rule[-1.6ex]{0pt}{4.0ex} & $w'=1,2,4,\ldots,128$ & $0.996^{+3.8\times10^{-3}}_{-1.8\times10^{-2}}$ & 0.53 & $1.000^{+3.0\times10^{-5}}_{-1.4\times10^{-4}}$ & 0.946 & -- \\
+		\texttt{SIGPROC seek}\rule[-1.6ex]{0pt}{4.0ex} & $w'=1,2,4,\ldots,128$, half-shifted & $0.719^{+5.4\times10^{-2}}_{-5.9\times10^{-2}}$ & 0.18 & $0.861^{+3.7\times10^{-3}}_{-3.8\times10^{-3}}$ & 0.864 & -- \\
+		Geometric $1.5\times$\rule[-1.6ex]{0pt}{4.0ex} & $w'=1,2,3,4,6,\ldots,94,128$ & $1.000^{+0}_{-1.4\times10^{-2}}$ & 0.71 & $1.000^{+0}_{-1.1\times10^{-4}}$ & 0.971 & -- \\
+		Kadane $\mathcal{K}=1$\rule[-1.6ex]{0pt}{4.0ex} & 1--128: 0.789 & $0.582^{+6.1\times10^{-2}}_{-6.3\times10^{-2}}$ & 0.10 & $0.989^{+1.1\times10^{-3}}_{-1.2\times10^{-3}}$ & 0.982 & $0.656^{+5.8\times10^{-2}}_{-6.2\times10^{-2}}$ \\
+		Kadane $\mathcal{K}=2$\rule[-1.6ex]{0pt}{4.0ex} & 1--6: 1.926; \ 7--128: 0.688 & $1.000^{+0}_{-1.4\times10^{-2}}$ & 0.17 & $1.000^{+0}_{-1.1\times10^{-4}}$ & 0.996 & $1.000^{+0}_{-1.4\times10^{-2}}$ \\
+		Kadane $\mathcal{K}=1+1^{(4)}$\rule[-1.6ex]{0pt}{4.0ex} & 1--12: 1.926; \ 13--128: 1.276$^{b}$ & $1.000^{+0}_{-1.4\times10^{-2}}$ & 0.14 & $1.000^{+0}_{-1.1\times10^{-4}}$ & 0.982 & $1.000^{+0}_{-1.4\times10^{-2}}$ \\
+        \hline
+	\end{tabular}
+
+	\raggedright
+	\footnotesize{$^a$ Rate to three decimal places with distances from the unrounded rate $k/n$ to the edges of its pointwise two-sided 95 per cent Clopper--Pearson interval, from 256 trials per width (worst width and calibration) and 32\,768 trials (mean). Across all 128 widths simultaneously, the Bonferroni-corrected 95 per cent lower bound for 256/256 is 0.967.} \\
+	\footnotesize{$^b$ Bias applied to the decimated stream which is normalized to have the same variance.}
+\end{table*}
+
+Using the estimated $R(w,b)$ shown in Figure~\ref{fig:calibration_heatmap}, we select
+banks of biases using the dynamic program of Appendix~\ref{app:dp} to maximize the
+approximate objective of equation~(\ref{eq:objective_bound}). A few banks are
+summarized in Table~\ref{tab:banks}, in which we see that a $\mathcal{K}=1$ bank can
+recover most of the calibration trials even in its worst-performing width, and that
+both the $\mathcal{K}=2$ and the $\mathcal{K}=1+1^{(4)}$ banks recover every
+calibration trial. The edges of the band depend on the signal strength. A pulse fainter than the calibration $\eta$ falls below the wide edge, equation~(\ref{eq:noise_limit}), at a narrower width, so a bank that serves a lower detection threshold should be calibrated at that threshold.
+
+\subsection{Paired comparison with commonly used width banks}
+\label{subsec:bank_comparison}
+\begin{figure}
+	\centering
+	\includegraphics[width=\columnwidth]{fig_width_bank_recovery.pdf}
+	\caption{Paired comparison of the banks of Table~\ref{tab:banks} as a function of
+	injected width. Top: recovery fraction, with successive curves offset upward by
+	0.02 and a faint line at the recovery 1 of each. Bottom: mean ratio of each bank's
+	$\snr$ to the dense-search $\snr$ on the same stream. In the bottom panel we see
+	the sawtooth of \texttt{Heimdall}, the offset loss of
+	\texttt{SIGPROC seek}, the finer sawtooth of the geometric
+	$1.5\times$ bank, the end losses of the Kadane banks and the dip of the
+	$\mathcal{K}=1+1^{(4)}$ bank near $w=25$.}
+	\label{fig:width_banks}
+\end{figure}
+
+Figure~\ref{fig:width_banks} and Table~\ref{tab:banks} compare the Kadane banks with
+\texttt{Heimdall}, \texttt{SIGPROC seek}, and the geometric
+$1.5\times$ boxcar bank on fresh injections. Both the $\mathcal{K}=1$ bank and \texttt{SIGPROC seek} miss
+signals, but $\mathcal{K}=1$ misses only 1 per cent on average, whereas \texttt{SIGPROC seek}
+misses 14 per cent. At its worst width, $w=1$, $\mathcal{K}=1$ recovers 58 per cent, below the
+72 per cent of \texttt{SIGPROC seek} at $w=4$. The \texttt{Heimdall}, geometric, 
+$\mathcal{K}=2$ and $\mathcal{K}=1+1^{(4)}$ banks recover almost all injected signals,
+with the sawtooth of \texttt{Heimdall} and the dips of the Kadane banks in their
+mean $\snr$ ratio apparent in the bottom panel of Figure~\ref{fig:width_banks}, as
+expected. In particular, the dip of the $\mathcal{K}=1+1^{(4)}$ bank near $w=25$ marks the hand-over from the full-stream pass to the $4\times$-decimated pass, whose window edges are restricted to multiples of 4 samples.
+%Particularly, the dip of the $\mathcal{K}=1+1^{(4)}$ bank near $w=25$ marks the hand-over between its two passes and the windows' alignment to the blocks of 4 samples.
+
+\subsection{Run time}
+\label{subsec:runtime}
+\begin{figure}
+	\centering
+	\includegraphics[width=\columnwidth]{fig_cost_recovery.pdf}
+	\caption{Worst-width recovery as a function of the time per stream-sample of the
+	different kernels, for the banks of Table~\ref{tab:banks}. The time is the slope of
+	a linear fit of the time per stream against the stream length, over
+	$N=4096$--$98\,304$, on blocks of 64 streams and 15 repeated passes on a single core
+	of an AMD EPYC 9654 CPU. The statistical errors of the slopes are smaller than the
+	markers, except for \texttt{SIGPROC seek} and the geometric bank.}
+	\label{fig:timing}
+\end{figure}
+
+The different kernels were optimized and timed on the same machine, utilizing a single
+core of an AMD EPYC 9654 CPU. Their implementations are available in our GitHub
+repository (see Data Availability). In Figure~\ref{fig:timing} and Table~\ref{tab:banks} we
+report the timing results for a few kernels. We highlight that the
+$\mathcal{K}=1+1^{(4)}$ Kadane bank is 1.3 times faster than
+\texttt{SIGPROC seek}, while detecting all injected signals, as opposed to the
+latter, which misses 14 per cent of them (at the $\eta=10, \delta=2$ design point). While
+these results are specific to the machine and implementation, they demonstrate that the
+Kadane banks can be a viable alternative to traditional boxcar banks in terms of both
+speed and sensitivity. On Gaussian noise the multistage search of
+Section~\ref{subsec:gates} is as fast as the $\mathcal{K}=1$ bank, but its run time depends
+strongly on the noise. Appendix~\ref{app:comparators} extends this comparison across seven literature boxcar geometries re-implemented in the same SIMD framework on the EPYC 9654 CPU. It pairs worst-width retention $R_{\min}(10)$ with the 90 per cent detection sensitivity $Q_{90}$ at the detection threshold $\eta-\delta=8$, including Kadane banks recalibrated near that threshold.
+
+
+
+\section{Discussion}
+\label{sec:discussion}
+
+In this work we have presented a surrogate for the boxcar search, a common component of
+searches for FRBs. We have shown that using two biased passes of Kadane's algorithm (one on the full stream and one on a $4\times$-decimated stream), we can rapidly recover all injected signals. When
+compared to \texttt{Heimdall}, our method recovers the same
+fraction of signals, while being faster by a factor of $\sim3.7$. When compared to 
+\texttt{SIGPROC seek}, which is a faster but lossy variant of the boxcar search,
+our method is more efficient by $\sim76$ and $\sim47$ per cent in terms of recovery per unit
+run time, in worst width and on average, respectively. Another advantage of our method is
+the uniformity of its recovery across the width axis, while \texttt{SIGPROC seek}
+oscillates between 72 and 99.6 per cent recovery for $w\ge 3$ (recovering 100 per cent only at $w\le 2$),
+as shown in Figure~\ref{fig:width_banks}.
+
+
+We can also use a single biased pass as the first stage of a multistage search
+(Section~\ref{subsec:gates}), which recovers every signal that the dense boxcar search
+detects. On Gaussian noise this search is as fast as the $\mathcal{K}=1$ bank
+(Section~\ref{subsec:runtime}), but its run time depends strongly on the noise (and approaches the dense search under heavy triggering or at large $\Wmax$ without multi-bucket splitting). Every RFI event
+or baseline drift raises the running sum and adds flagged samples to the second stage, and
+our simulations include neither. In contrast, the run time of the Kadane surrogate banks does not depend on the data, and
+they return a candidate for every stream with bounded latency. The threshold test of Appendix~\ref{app:exact} uses
+dynamic programming to decide exactly in a single pass, but it is significantly slower than
+the Kadane banks.
+
+We restricted our study in a few ways, to simplify and focus the discussion on our
+proposed method. We list a few of these aspects here, and leave their exploration to
+future work:
+\begin{enumerate}
+	\item \emph{Red noise.} Baseline drifts and low-frequency noise change the null
+	      distribution and favour wide windows. A threshold that rises with width
+	      counters this in part, and the calibration can then draw red noise and inject
+	      each width at its own threshold. Optimal detection in correlated noise still
+	      needs the full noise covariance.
+	\item \emph{Pulse shape.} Real pulses are not rectangular, especially when
+	      resulting from upstream dedispersion and folding with finite resolution. This
+	      mismatch degrades the boxcar sensitivity, and therefore the Kadane surrogate.
+	      However, in this work we have focused on suggesting a drop-in replacement for
+	      the boxcar search.
+	\item \emph{Linear and circular streams.} Folded profiles, whose phase axis wraps,
+	      need the circular kernel of Appendix~\ref{app:circular}. They cost a few more
+	      operations per sample, amounting to approximately twice longer time per
+	      sample in our Numba implementation ($2$--$3\times$ across $\mathcal{K}=1,2$), but much shorter chunks are processed in practice, with typical
+	      maximal duty cycle $\Wmax/N\sim$ 20--50 per cent. This difference might
+	      warrant significantly different optimization choices and yield different
+	      timing characteristics.
+	\item \emph{Hardware and implementation.} We timed every kernel on a single CPU
+	      core, with the same optimizations for all of them. Each kernel processes many
+	      streams at once and vectorizes across them in single precision. Its inner SIMD loop
+	      keeps only running sums and maxima with periodic checkpoints; within the same timed call, the winning window of every stream is then located by checkpoint replay and re-scored (equation~\ref{eq:recovered_snr_pass}).
+	      %Real-time pipelines typically run on GPUs, which need their own optimization and may change the relative timings.
+        % Suggestion: Pravir
+        Real-time pipelines typically run on GPUs, which require dedicated optimization and can change the relative timings. In particular, relative performance depends on whether the search runs standalone across materialized streams or is fused along time within a dedispersion or folding kernel, where a shared-memory prefix scan over boxcar widths can be latency-hidden while parallelizing Kadane's recurrence along time requires associative monoid reductions.
+    \item \emph{Multiple pulses per chunk.} Algorithm~\ref{alg:kadane} returns a single
+	      global maximum per $N$-sample chunk, so a bright burst, interference spike or wide baseline excursion can
+	      mask a fainter pulse elsewhere in the same chunk. Multiple events can be recovered
+	      by recording every excursion peak between zero-resets of $M_{\rm current}$ above
+	      a threshold (connecting directly to the gate cutoff $M_{\rm cut}$ of Section~\ref{subsec:gates}, though two pulses within a single positive excursion before reset can still mask one another), retaining candidates from each bias pass separately, or masking and
+	      re-running triggered chunks.
+\end{enumerate}
+
+In this work we demonstrated that at the detection limit we chose, the Kadane $\mathcal{K}=1+1^{(4)}$ bank outperforms 
+\texttt{SIGPROC seek}. However, when the entire population of FRBs is considered, including brighter events,
+the recovery loss of the Kadane $\mathcal{K}=1$ bank is less significant and it may be a 
+better choice due to its lower run time, at the cost of a small loss in
+recovery. 
+
+\section*{Acknowledgements}
+
+We thank the participants of the group meeting that sparked this project, in particular
+Jonathan Mushkin and Edan Rein. This project has been made possible in part by a grant
+from the SETI Institute.
+
+\section*{Data Availability}
+
+The code that produces every number, table and figure in this paper (the kernels,
+the Monte Carlo calibration, the paired comparison and the timing sweep), together with
+the calibration tables it writes, is available at
+\url{https://github.com/Zackay-Lab/kadane_pulse_detection}. All results can be
+regenerated from the fixed random seeds recorded there.% \todo[inline]{The repository is currently private: make it public before submission.}
+
+\bibliographystyle{mnras}
+\bibliography{references}
+
+\appendix
+
+\section{Circular Kadane}
+\label{app:circular}
+For a circular stream, such as a pulsar profile folded at a trial
+period whose phase axis wraps, the maximum-sum window may wrap
+around the end of the array. The wrapped optimum is the complement
+of the minimum-sum contiguous window, so one pass that tracks both
+the maximum and the minimum contiguous sums, together with the
+total sum, suffices:
+\begin{equation}
+	M^{\rm circ}=\max\left(M^{\rm lin},\; \sum_{t}(x_t-b)-\min_{i\le j}\sum_{t=i}^{j}(x_t-b)\right),
+\end{equation}
+where the second candidate is accepted only if the complement is non-empty. The window
+of the second candidate starts one sample after the minimum window ends. The unbiased
+sum and the re-scoring of equation~(\ref{eq:recovered_snr_pass}) are unchanged. This kernel
+requires approximately twice the run time of the linear one, but is limited to far
+shorter chunks in practice, as the maximal searched duty cycle $\Wmax/N$ is typically
+20--50 per cent, and many overheads cannot be amortized over longer chunks.
+
+\section{The widths one bias serves}
+\label{app:served}
+We estimate the widths one bias serves in the plane of interval width
+$w$ against interval sum $S$ (Figure~\ref{fig:geometry}). A detection
+is a point above the curve $S=\eta\sqrt{w}$, and Kadane with bias $b$
+ranks intervals by $S-bw$, along lines of slope $b$.
+
+\textit{Noise alone.} On a signal-free stream the biased running sum is a random walk
+with drift $-b$, reflected at zero. Its maximum over $N$ steps is typically
+\begin{equation}
+	c(b)\approx\frac{\ln(2b^{2}N)}{2b}
+	\label{eq:noise_floor}
+\end{equation}
+(Appendix~\ref{app:floor}), with a scatter of about $1/(2b)$. The sampled walk sits
+about one unit lower (Appendix~\ref{app:floor}). A box at the threshold,
+$S=\eta\sqrt{w}$, meets equation~(\ref{eq:noise_limit}), $\eta\sqrt{w}-bw\gtrsim c(b)$,
+between the two roots
+\begin{equation}
+	\sqrt{w_{\pm}}=\frac{\eta\pm\sqrt{\eta^{2}-4b\,c(b)}}{2b}.
+	\label{eq:served_range}
+\end{equation}
+At the wide root, $w_{+}\simeq(\eta/b)^{2}$, the bias approaches the box amplitude
+$\eta/\sqrt{w}$ and the pass returns a fragment of the box. The narrow root lies below
+the dilution edge, which we derive next, at every bias of our grid, so dilution, not
+the noise floor, sets the narrow end.
+
+\textit{Dilution.} With a signal present, the window Kadane returns extends on each
+side over $1/(2b^{2})$ samples of noise on average, which carry a sum of $1/b$
+(Appendix~\ref{app:dilution}). A box of width $w$ and sum $S$ is then returned as a
+window of width $w+1/b^{2}$ and sum $S+2/b$, which still meets the success rule if
+equation~(\ref{eq:diluted_limit}) holds. At equality this is the diluted signal limit
+of Figure~\ref{fig:geometry}. For a box at the threshold, $S=\eta\sqrt{w}$, the
+condition depends on $b$ and $w$ only through $u=b\sqrt{w}$, and it fails below the
+line
+\begin{equation}
+	b=\frac{u_{*}(\eta,\delta)}{\sqrt{w}},
+	\label{eq:dilution_edge}
+\end{equation}
+where $u_{*}(\eta,\delta)$ is the value of $u$ at which
+equation~(\ref{eq:diluted_limit}) holds with equality, $0.85$ at the design point
+(Appendix~\ref{app:dilution}).
+
+Both limits fall as $w^{-1/2}$ in bias, so on logarithmic axes a bias serves a strip of nearly constant width, spanning a factor of $\sim\eta/u_{*}$ in bias, and $K$ logarithmically spaced biases
+tile the width axis. The estimates are rough, and the calibration measures the strip
+directly (Figure~\ref{fig:calibration_heatmap}).
+
+\begin{figure}
+	\centering
+	\includegraphics[width=\columnwidth]{fig_bias_geometry.pdf}
+	\caption{A schematic of the bias and $\snr$ geometry. The detection threshold
+	$\snr\ge\eta$ (black) is presented in the plane of interval width $w$ against
+	interval sum $S$. The effective threshold of the signal-free biased search (green) and the diluted signal limit from appended noise (Appendix~\ref{app:dilution}; red) are shown for $b=1.2$ and $N=4096$. The bias $b$ serves the widths where the $\snr$ threshold curve lies above both other curves.}
+	\label{fig:geometry}
+\end{figure}
+
+
+\section{The noise floor}
+\label{app:floor}
+This appendix derives equation~(\ref{eq:noise_floor}), the typical
+value of the biased maximum on a signal-free stream. On such a stream
+Kadane's running sum with reset,
+\begin{equation}
+	Z_t=\max(0,\,Z_{t-1}+x_t-b),\qquad Z_0=0,
+	\label{eq:reflected_walk}
+\end{equation}
+is a random walk with drift $-b$ and unit variance per step, reflected at zero, and the
+biased maximum $M_b$ is the greatest height it reaches in $N$ steps. This recursion is
+the cumulative-sum (CUSUM) statistic of \citet{page_continuous_1954}, and we follow the
+standard analysis of its average run length, the expected time to reach a given height
+\citep{siegmund_sequential_1985}. We treat the walk as continuous, replacing the steps
+by a Brownian motion with the same drift and variance, and ask how long it takes to
+reach a height $x$.
+
+\textit{Time to reach a height.} Let $T(y)$ be the expected time for the walk to first
+reach $x$ when it starts at height $y\le x$. In a short interval $\mathrm{d}t$ the walk
+moves by $-b\,\mathrm{d}t$ plus a Gaussian step of variance $\mathrm{d}t$. Averaging
+$T$ over that step and expanding to first order in $\mathrm{d}t$,
+\begin{equation}
+	T(y)=\mathrm{d}t+T(y)-b\,T'(y)\,\mathrm{d}t+\tfrac12T''(y)\,\mathrm{d}t,
+	\label{eq:hitting_ode}
+\end{equation}
+so $T$ obeys $\tfrac12T''-b\,T'=-1$. The boundary conditions are $T(x)=0$, since a walk
+already at $x$ has arrived, and $T'(0)=0$, since the wall at zero turns the walk back
+without cost. The general solution is $T(y)=y/b+A\,e^{2by}+C$; the boundary conditions
+fix $A=-1/(2b^{2})$ and $C=e^{2bx}/(2b^{2})-x/b$, and the walk starts from zero, so
+\begin{equation}
+	T(0)=\frac{e^{2bx}-1-2bx}{2b^{2}}\simeq\frac{e^{2bx}}{2b^{2}}\qquad(2bx\gg1).
+	\label{eq:hitting_time}
+\end{equation}
+Climbing a height $x$ against the drift takes a time exponential in $2bx$: the walk
+must string together a run of favourable steps that the drift keeps undoing.
+
+\textit{The typical maximum.} In $N$ steps the walk reaches about the height it takes
+$N$ steps to reach on average. Setting $T(0)=N$ in equation~(\ref{eq:hitting_time})
+gives
+\begin{equation}
+	c(b)=\frac{\ln(2b^{2}N)}{2b},
+	\label{eq:floor_location}
+\end{equation}
+which is equation~(\ref{eq:noise_floor}). Raising the height by $1/(2b)$ multiplies
+$T(0)$ by $e$, so the maximum scatters about $c$ by a height of order $1/(2b)$. This is
+the scatter quoted in Appendix~\ref{app:served}. The floor grows only logarithmically
+with the length of the stream and falls as $1/b$ with the bias.
+
+\textit{The sampled walk.} For the discrete walk at the values of
+Figure~\ref{fig:geometry}, $N=4096$ and $b=1.2$, the simulated median of $M_b$ is 3.0,
+one unit below the continuous estimate $c=3.91$, or 2.3 times the scatter
+$1/(2b)=0.42$. The discrete steps overshoot the wall and the level
+\citep{siegmund_sequential_1985}, and at the biases of the $K\le2$ banks the median
+lies 0.9 to 1.0 below $c$. The offset moves the wide crossing of
+equation~(\ref{eq:served_range}) by 2.6 per cent at $b=1.2$.
+
+\section{The dilution edge}
+\label{app:dilution}
+This appendix derives the constant $u_{*}$ of
+equation~(\ref{eq:dilution_edge}). Dilution sets a second lower
+edge of the strip a bias serves, besides the narrow crossing of the
+noise floor, through the noise that Kadane appends to the box. We
+describe that noise with the walk of Appendix~\ref{app:floor},
+started at the edge of the box and not reflected.
+
+\textit{The typical extension.} Beside the box the biased stream is a walk with
+drift $-b$, and the window Kadane returns extends over it to the
+point of its maximum. The maximum $M$ of the walk is approximately
+exponential with mean $1/(2b)$, $\Pr[M>y]\simeq e^{-2by}$. This follows
+from the unit mean of $e^{2b(x_t-b)}$ for unit Gaussian noise, which
+makes the probability that the biased partial sums ever reach a
+height $y$ at most $e^{-2by}$, and close to it when $b$ is small,
+because the steps then overshoot $y$ by little compared with $1/(2b)$. A climb to height $y$ against the
+drift is, run backwards from the maximum, a descent at speed $b$.
+The time $\tau$ to reach the maximum therefore has mean $y/b$. The
+extension is therefore $1/(2b^{2})$ samples long on average, the
+time scale of equation~(\ref{eq:hitting_time}), and it adds
+$M+b\tau$ to the sum of the window, $1/b$ on average, a stretch at
+a level of $2b$ per sample. Appending a stretch of level $\lambda$
+and length $m$ to a window of sum $S$ and width $w$ changes
+$S/\sqrt{w}$ by $(\lambda-S/(2w))\,m/\sqrt{w}$ to first order, so the extension raises the $\snr$ only if its level $\lambda=2b$ exceeds half the box amplitude ($2b > S/(2w)$), and dilutes the box when $b < S/(4w)$ (below a quarter of the amplitude). With both sides at their expected size the
+returned window has width $w+1/b^{2}$ and sum $\eta\sqrt{w}+2/b$,
+and the success rule is met when
+\begin{equation}
+	\frac{\eta u+2}{\sqrt{u^{2}+1}}\ge\eta-\delta,\qquad u=b\sqrt{w},
+	\label{eq:dilution_typical}
+\end{equation}
+which involves $b$ and $w$ only through $u$: the dilution edge is the line of
+equation~(\ref{eq:dilution_edge}) in the plane of Figure~\ref{fig:calibration_heatmap},
+$u_{*}$ being the root of the equality, $0.85$ at $\eta=10$ and $\delta=2$.
+
+\section{Bucket selection}
+\label{app:dp}
+This appendix gives the procedure that turns the single-bias recovery
+rates of Section~\ref{subsec:band_results} into a bank. The input is the
+table $R(w,b)$ of Figure~\ref{fig:calibration_heatmap}, one row per width
+$w_1<\cdots<w_n$ and one column per candidate bias. The output is $K-1$
+cut points on the width axis and one bias for each of the $K$ buckets
+they delimit. The rule throughout is that a bank is judged by its weakest
+width: a bucket is as good as its worst width under its bias, and a bank
+is as good as its worst bucket.
+
+\textit{Scoring a bucket.} Take a candidate bucket, the widths $w_i,\ldots,w_j$. Each
+bias has a worst recovery rate over those widths; the bucket's bias is the one whose
+worst rate is highest, and that rate is the bucket's score,
+\begin{equation}
+	P(i,j)=\max_{b}\;\min_{i\le m\le j}R(w_m,b).
+	\label{eq:bucket_score}
+\end{equation}
+When several biases tie, we take the smallest. Adding a width to a bucket can only
+lower its score, since the minimum then runs over more widths, so narrow buckets score
+higher, and the question is where to place the cuts.
+
+\textit{Placing the cuts.} Trying every placement is feasible for small $K$
+($\binom{127}{2}\simeq8000$ ways to cut 128 widths into three buckets) but not in
+general ($\sim10^{11}$ ways into eight). The buckets do not interact, since the score
+of a bucket depends only on its own widths. So if the best $k$-bucket bank for the
+first $j$ widths ends with the bucket $w_{s+1},\ldots,w_j$, the widths before it,
+$w_1,\ldots,w_s$, must themselves be cut into $k-1$ buckets as well as possible, and
+how well that can be done does not depend on what comes after. We write $F_k(j)$ for
+the best worst-bucket score obtainable for the first $j$ widths with $k$ buckets. A
+single bucket has no choice, $F_1(j)=P(1,j)$, and for $k\ge2$ we try every position of
+the last cut,
+\begin{equation}
+	F_k(j)=\max_{k-1\le s<j}\;\min\bigl(F_{k-1}(s),\,P(s+1,j)\bigr).
+	\label{eq:dp}
+\end{equation}
+Filling the table for $k=1,\ldots,K$ and $j=k,\ldots,n$, and recording the $s$ that
+wins each maximum, gives the bank score $F_K(n)$. We then read the cuts off backwards.
+The $s$ recorded at $(K,n)$ is the last cut, the $s$ recorded at $(K-1,s)$ the one
+before, and so on. The bank is the bucket bias of equation~(\ref{eq:bucket_score}) for
+each bucket so delimited. For $K=2$ the table places the single cut after width 6
+(Table~\ref{tab:banks}).
+
+\textit{Cost.} The bucket scores take $\mathcal{O}(n^{2}N_b)$ operations when the
+minimum is carried along as the bucket grows, and the recursion $\mathcal{O}(Kn^{2})$:
+for $n=128$, $N_b=64$ and $K\le8$, of order $10^{6}$ operations, milliseconds next to
+the Monte Carlo that produces $R$.
+
+
+\section{An exact threshold test}
+\label{app:exact}
+\setcounter{algorithm}{0}
+\renewcommand{\thealgorithm}{F\arabic{algorithm}}
+\renewcommand{\theHalgorithm}{F\arabic{algorithm}}
+This appendix describes an exact search that decides in a single pass whether some interval
+of the stream reaches a threshold $T$. We write $S_t=\sum_{k\le t}x_k$ for the cumulative
+sums, with $S_0=0$, so that the interval $[i,j]$ of width $w=j-i+1$ has
+$\snr(i,j)=(S_j-S_{i-1})/\sqrt{w}$.
+
+\begin{figure}
+	\centering
+	\begin{minipage}{0.92\linewidth}
+		\refstepcounter{algorithm}\label{alg:threshold}
+		\textbf{Algorithm~\thealgorithm. The threshold test.} \vspace{0.5em}
+		\begin{algorithmic}[1]
+			\Require $x_1,\ldots,x_N$; threshold $T>0$
+			\Ensure The first end $j$ of an interval $[i,j]$ with $\snr>T$, and such an $i$
+			\State $H\gets$ an empty stack of records $(i,S_{i-1},e)$, $S_0\gets0$
+			\For{$j=1$ \textbf{to} $N$}
+			\State $S_j\gets S_{j-1}+x_j$
+			\While{$H$ is not empty and $e_{\rm top}\le j$}
+			\State pop $H$
+			\EndWhile
+			\If{$H$ is empty or $S_{j-1}+T<S_{i_{\rm top}-1}+T\sqrt{j-i_{\rm top}+1}$}
+			\State $e\gets\infty$
+			\While{$H$ is not empty}
+			\State $t_\times\gets$ equation~(\ref{eq:crossing_end}) with $i=i_{\rm top}$ and $i'=j$
+			\If{$t_\times<e_{\rm top}$}
+			\State $e\gets t_\times$, \textbf{break}
+			\EndIf
+			\State pop $H$
+			\EndWhile
+			\State push $(j,S_{j-1},e)$ on $H$
+			\EndIf
+			\If{$S_j>S_{i_{\rm top}-1}+T\sqrt{j-i_{\rm top}+1}$}
+			\State \Return $[i_{\rm top},j]$
+			\EndIf
+			\EndFor
+			\State \Return none
+		\end{algorithmic}
+	\end{minipage}
+\end{figure}
+
+Algorithm~\ref{alg:threshold} decides in one pass whether some interval has $\snr>T$.
+For each start $i$ we define the threshold curve $f_i(t)=S_{i-1}+T\sqrt{t-i+1}$, so that the
+interval $[i,t]$ has $\snr>T$ exactly when the cumulative sum $S_t$ exceeds $f_i(t)$. Some interval ending
+at $j$ therefore exceeds $T$ exactly when $S_j$ exceeds the lower envelope
+$F(j)=\min_{i\le j}f_i(j)$ of these curves. A direct search computes $F(j)$ from all the starts
+at every end. We instead keep $F$ up to date as $j$ advances.
+
+The update rests on how two curves compare. For starts $i<i'$,
+\begin{equation}
+	f_{i'}(t)-f_i(t)=S_{i'-1}-S_{i-1}-T\left(\sqrt{t-i+1}-\sqrt{t-i'+1}\right),
+\end{equation}
+and because $\sqrt{\cdot}$ is concave the bracket shrinks as $t$ grows, so the difference
+increases with $t$. This has two consequences.
+\begin{enumerate}
+	\item If the newer curve is at or above the older one at some end, it stays so at every
+	later end. The newer start then never reaches the envelope, and we can discard it.
+	\item If the newer curve is below the older one, it stays below until a single end
+	\begin{equation}
+		t_\times=i'-1+\left(\frac{i'-i-d^{2}}{2d}\right)^{2},\qquad d=\frac{S_{i'-1}-S_{i-1}}{T},
+		\label{eq:crossing_end}
+	\end{equation}
+	after which the older curve is lower. If $d\le0$ they never cross and we set $t_\times=\infty$.
+\end{enumerate}
+
+Read along $t$, the envelope is therefore a sequence of pieces of curves whose starts get
+older. Newer starts are lowest at early ends, and older starts take over at later ends. We keep
+the starts that form the envelope from the current end onward on a stack $H$, with the newest on
+top. Each record holds a start $i$, the cumulative sum $S_{i-1}$ before it, and the end $e$ at which the curve of the
+next record down overtakes that of $i$. The piece of $i$ thus covers the ends before $e$, and
+the top record gives $F(j)$.
+
+At each end $j$ the algorithm makes three steps. Lines~4--6 pop the records whose piece has
+ended, $e_{\rm top}\le j$. Lines~7--17 decide whether the new start $j$ joins the stack. By the
+first consequence, if its curve is not below the top curve at $j$ it never will be, and we
+discard it. Otherwise it is now the lowest curve, and we find where its piece ends. The top
+curve overtakes it at $t_\times$ of equation~(\ref{eq:crossing_end}). If
+$t_\times\ge e_{\rm top}$, the new curve is below the top curve throughout the top piece, so
+that piece never reaches the envelope. We pop it and compare with the next record. Otherwise
+the new piece ends at $t_\times$, and we push the new start. Line~18 compares $S_j$ with the
+top curve, which is $F(j)$.
+Every start is pushed and popped at most once,
+so the test costs
+$\mathcal{O}(N)$. It is the stack algorithm of \citet{galil_speeding_1989} and
+\citet{eppstein_efficient_1990} for dynamic programming with a weight that satisfies the
+inverse quadrangle inequality, as $T\sqrt{w}$ does. Their algorithm is linear when two
+curves' crossing can be found in constant time, as equation~(\ref{eq:crossing_end}) finds it
+here.
+
+A bound on the width breaks this argument, because the older start, which wins at every later
+end, is the first to leave the window. For widths up to $\Wmax$ we therefore run the algorithm
+on blocks of $\Wmax$ samples \citep{van_herk_fast_1992, gil_computing_1993} and empty $H$ at
+the start of each block. Line~18 then also tests $S_j>R_j$, where $R_j$ is the least $f_i(j)$
+over the starts $i$ of the previous block with $j-i<\Wmax$. The same algorithm, run backward in
+time over each completed block, tabulates $R_j$ for the ends of the next block. Run to the end
+of the stream instead of returning at line~19, the pass finds the interval with the largest
+margin $S_j-f_i(j)$, whose $\snr$ exceeds $T$ exactly when that of some interval does.
+
+% Defined before Appendix G's heading (while still on page 9) so that it floats onto G's first page; numbered as G's figure.
+\begin{figure*}
+	\renewcommand{\thefigure}{G1}
+	\centering
+	\includegraphics[width=\textwidth]{fig_walle_comparators.pdf}
+	\caption{Cost--sensitivity Pareto frontier across seven representative literature boxcar geometries and Kadane banks on a single AMD EPYC 9654 core (linear-fit slopes over $N=4096$--$98\,304$, matching Figure~\ref{fig:timing}). Left: worst-width mean $\snr$ retention $R_{\min}(10)$ at $\eta=10$. Right: worst-width 90 per cent detection sensitivity $Q_{90}$ (equation~\ref{eq:q90}) with 95 per cent paired-bootstrap confidence intervals and right-hand worst-width Euclidean volume proxy ($Q_{90}^{3/2}$). Filled diamonds show operational $\eta=8, \delta=1$ Kadane banks ($\mathcal{K}=1$ at $\eta=10$), open diamonds show Table~\ref{tab:banks}'s $\eta=10, \delta=2$ banks, with arrows on the right panel to their $\eta=8$ counterparts, circles show full-offset boxcars, squares show decimated boxcars, and the open star the conditional lossless gate on white Gaussian noise (not extrapolated to elevated signal or RFI occupancy).}
+	\label{fig:walle_comparators}
+\end{figure*}
+
+On the comparison trials of Section~\ref{sec:simulation}, all of which the dense search
+detects, the test run over the whole stream detected every trial. Our unit tests compare both
+forms of the test with a brute-force search, on short streams with and without detections.
+The test is linear, but it is slower than the Kadane banks. Whether a piece leaves the stack
+depends on the data, so on noise the branches are unpredictable, and each sample must wait until
+the pops for the previous sample are done. With the protocol of Section~\ref{subsec:runtime},
+and the parameters of Table~\ref{tab:protocol}, the test took 18~ns per
+stream-sample at both $\Wmax=128$ and 1024, against 0.14~ns for the Kadane bank $\mathcal{K}=1+1^{(4)}$
+(Table~\ref{tab:banks}).
+
+\section[Extended literature boxcar comparison and threshold sensitivity]{Extended literature boxcar comparison and threshold sensitivity}
+\label{app:comparators}
+We extend the comparison of Table~\ref{tab:banks} to four more production boxcar schemes and to two more metrics. We re-implemented the four schemes in the same single-precision CPU SIMD framework on the AMD EPYC 9654 as the three boxcar banks of Table~\ref{tab:banks}, \texttt{SIGPROC seek} (half-shifted decimated power-of-two; \citealt{lorimer_sigproc_2011, keane_fast_2015}), \texttt{Heimdall} (full-resolution power-of-two; \citealt{barsdell_accelerating_2012, barsdell_heimdall_2024}) and the geometric $1.5\times$ bank capped at 128 (\citealt{morello_optimal_2020}). The four schemes are the geometric bank of \texttt{riptide} with widths $1$--$94$ \citep{morello_optimal_2020}, \texttt{IGRID IG(1)} and \texttt{BoxDIT} (hierarchical decimated banks, using \texttt{AstroAccelerate}'s $[32,16,16]$ schedule; \citealt{adamek_singlepulse_2020}), and the exhaustive dense search over widths $1$--$128$ (scaled \texttt{FREDDA}; \citealt{bannister_fredda_2019, qiu_systematic_2023}). Because binary recovery at $\eta=10, \delta=2$ saturates near unity for any bank retaining $>80$ per cent of the $\snr$, Figure~\ref{fig:walle_comparators} pairs worst-width mean $\snr$ retention $R_{\min}(10)$ with a detection sensitivity at the threshold $\eta-\delta=8$ of Table~\ref{tab:banks}.
+For every method $m$ and width $1\le w\le128$ we inject boxes on a $0.25$-step grid of $\snr$ $\eta$, setting the amplitude in each stream so that the injected box has $\snr$ exactly $\eta$, as in Section~\ref{sec:simulation}, and count a detection when the $\snr$ the method returns reaches 8. We call $\eta_{90,m}(w)$ the injected $\snr$ at which method $m$ detects 90 per cent of 2\,048 paired random-start streams, interpolated linearly on the grid. The dense search needs $\eta_{90,\rm dense}\approx8$ at every width, and
+\begin{equation}
+	Q_{90}=\min_{w}\frac{\eta_{90,\rm dense}(w)}{\eta_{90,m}(w)}
+	\label{eq:q90}
+\end{equation}
+is the fraction of the dense search's sensitivity that method $m$ keeps at its worst width. On the right-hand axis of Figure~\ref{fig:walle_comparators}, $Q_{90}^{3/2}$ serves as an illustrative Euclidean survey-volume proxy (pinned $\eta$ fixes realized box $\snr$ rather than intrinsic amplitude). The 95 per cent confidence intervals come from 400 paired-trial bootstrap resamples, and the timings from the single-core EPYC 9654 sweep of Table~\ref{tab:banks}.
+Because $\eta_{90}$ lies between 8 and 9 for most methods, below the $\eta=10$ at which the banks of Table~\ref{tab:banks} were calibrated (Section~\ref{subsec:banks}), we also recalibrate the banks at $\eta=8, \delta=1$ in the same way ($\mathcal{K}=2$: $1.893$, $0.551$; $\mathcal{K}=1+1^{(4)}$: $1.651$, $1.094$) and evaluate them at threshold 8.
+
+
+
+Figure~\ref{fig:walle_comparators} shows that at the threshold of 8, the recalibrated $\mathcal{K}=2$ bank nearly matches \texttt{BoxDIT} sensitivity ($Q_{90}\simeq 0.97$) at an order of magnitude lower cost, outperforms \texttt{Heimdall} ($+17$ per cent worst-width Euclidean volume proxy) at $\sim 3\times$ lower cost, and approaches dense search at $\sim 28\times$ lower cost, while $\mathcal{K}=1+1^{(4)}$ provides a slightly faster frontier option ($Q_{90}\simeq 0.93$). On clean white noise the conditional lossless gate reaches dense sensitivity at $\mathcal{K}=1$ cost, though because its second-stage check is scalar its run time rises rapidly under elevated triggering or RFI. Two caveats govern deployment: the arrows in the right panel illustrate that fixed-bias Kadane is threshold-coupled---banks must be calibrated near the search threshold (Section~\ref{subsec:banks}). Second, hierarchical banks such as \texttt{IGRID IG(1)} here reflect a generic multi-stage CPU prefix implementation in the same SIMD framework rather than a dedicated fused pyramid.
+
+\bsp	% typesetting comment
+\label{lastpage}
+\end{document}

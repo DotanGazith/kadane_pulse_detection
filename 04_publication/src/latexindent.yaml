@@ -1,0 +1,24 @@
+# latexindent -m -s -l=latexindent.yaml -o=<out>.tex main.tex  (-m turns on the 88-column wrap)
+noAdditionalIndent:
+  abstract: 1
+  keywords: 1
+modifyLineBreaks:
+  textWrapOptions:
+    columns: 88
+    removeBlockLineBreaks: 1
+    multipleSpacesToSingle: 1
+    when: after
+    # also wrap text after display math, \label, figure contents and the abstract/keywords.
+    # A \label followed by a line of prose (\section{..}\n\label{..}\nText) matches only its
+    # line break, so the paragraph wraps flush left: matching the \label itself indents the
+    # continuation lines by the label's width. Other \labels stay a block boundary as before
+    # (the lookahead has no \h* so tabular rows, which start indented, are not reflowed).
+    # Perl warns "Variable length lookbehind is experimental"; the output is unaffected.
+    blocksFollow:
+      other: \\\]|\\item(?:\h|\[)|\\begin\{(?:abstract|keywords)\}|\\end\{(?:equation|align)\*?\}|\\label\{[^}]*\}(?!\h*\R\h*[A-Za-z])|(?<=\\label\{[^}]{1,60}\})\h*\R(?=[A-Z])|\\includegraphics(?:\[[^]]*\])?\{[^}]*\}|\\centering
+    # and paragraphs that open with a run-in heading, a citation, a caption or math
+    blocksBeginWith:
+      other: \\(?:textit|textbf|emph|citet|caption)\{|\$|\(
+# keep the generated tables (print_tables.py) exactly as printed: no column alignment
+lookForAlignDelims:
+  tabular: 0

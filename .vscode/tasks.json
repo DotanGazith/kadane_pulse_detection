@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "env: sync",
+      "detail": "make env — create ./.venv if missing, install requirements.lock when it changed, run the doctor. Idempotent; runs on folder open once you allow it (Tasks: Manage Automatic Tasks).",
+      "type": "shell",
+      "command": "make env",
+      "runOptions": { "runOn": "folderOpen" },
+      "presentation": { "reveal": "always", "focus": false, "panel": "dedicated", "clear": true, "showReuseMessage": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "env: check",
+      "detail": "make env-check — doctor only (no changes)",
+      "type": "shell",
+      "command": "make env-check",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "env: lock",
+      "detail": "make env-lock — rewrite requirements.lock from ./.venv",
+      "type": "shell",
+      "command": "make env-lock",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "test",
+      "detail": "make test",
+      "type": "shell",
+      "command": "make test",
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "lint",
+      "detail": "make lint",
+      "type": "shell",
+      "command": "make lint",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "figures",
+      "detail": "make figures — regenerate every area's figures/tables and assemble the paper's copies",
+      "type": "shell",
+      "command": "make figures",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}

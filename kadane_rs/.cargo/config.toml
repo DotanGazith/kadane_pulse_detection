@@ -1,0 +1,4 @@
+# The kernels are written for the vector unit of the machine they run on (AVX-512 on the EPYC 9654,
+# NEON on Apple silicon): build on the machine that runs them.
+[build]
+rustflags = ["-C", "target-cpu=native"]

@@ -1,0 +1,130 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.env
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*/.ipynb_checkpoints/*
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDEs (shared VS Code config is tracked; everything else in .vscode/ is local)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Data files (uncomment if you don't want to track data)
+# data/*.npy
+# data/*.npz
+# data/*.csv
+# data/*.h5
+
+# Generated artifacts ( the */results/ folder structure is tracked; artifacts are not )
+*.png
+*.jpg
+*.pdf
+*.csv
+# except the raw timing record: measured on specific hardware, not regenerable from a seed
+!03_timing/results/sweep_optimized.csv
+# and the calibration and recovery tables the manuscript quotes (regenerable from seed; kept readable)
+!01_context/results/baseline_definitions.csv
+!02_statistics/results/rectangular_calibration_success.csv
+!02_statistics/results/bias_bucket_selection.csv
+!02_statistics/results/bias_count_success.csv
+!02_statistics/results/decimated_bank_selection.csv
+!02_statistics/results/excursion_probability.csv
+!02_statistics/results/precision_check.csv
+!02_statistics/results/width_bank_recovery.csv
+!02_statistics/results/width_bank_recovery_summary.csv
+!02_statistics/results/comparators/*.csv
+!02_statistics/results/gate_flag_rate/gate_flag_rate.csv
+
+# Temporary files
+*.tmp
+
+# Latex auxiliary files
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.soc
+*.loc
+*.dvi
+*.bak*
+*.reference_papers/
+*.bbl
+*.blg
+.latexindent.yaml
+
+# Github Actions
+.github
+
+# Claude Code
+.claude/
+
+# journal submission bundle (local)
+04_publication/submission/

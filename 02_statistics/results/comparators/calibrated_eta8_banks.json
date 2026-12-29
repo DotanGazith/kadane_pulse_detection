@@ -1,0 +1,48 @@
+{
+  "eta": 8.0,
+  "delta": 1.0,
+  "threshold": 7.0,
+  "seed": 42,
+  "nbins": 4096,
+  "width_max": 128,
+  "n_biases": 64,
+  "trials_per_width": 256,
+  "dense_excess_max": 0.2,
+  "elapsed_s": 19.46,
+  "K2": {
+    "biases": [
+      1.8934422731399536,
+      0.5505789518356323
+    ],
+    "ranges_1based": [
+      [
+        1,
+        10
+      ],
+      [
+        11,
+        128
+      ]
+    ],
+    "worst_cell_success_rate": 0.99609375,
+    "overall_success_rate": 0.999908447265625
+  },
+  "K1_decimate4": {
+    "biases": [
+      1.650625228881836,
+      1.0935474634170532
+    ],
+    "ranges_1based": [
+      [
+        1,
+        16
+      ],
+      [
+        17,
+        128
+      ]
+    ],
+    "worst_cell_success_rate": 0.9453125,
+    "overall_success_rate": 0.9981689453125
+  }
+}

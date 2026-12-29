@@ -1,0 +1,22 @@
+== walle 2026-12-14T15:00:02+02:00 load: 3.17 2.41 1.48 2/10359 2242827
+== rustc 1.100.1 (20ddd0171 2026-11-25); zmm instructions: 7890
+== timing 2026-12-14T15:00:03+02:00
+library ~/kadane_f32_2026-12-14/kadane_rs/target/release/libkadane_rs.so, rustc 1.100.1 (20ddd0171 2026-11-25)
+pinned to cpu 1 (sibling 193, idle 1.000), load 3.0
+repeat 1/15 done, load 3.5
+repeat 2/15 done, load 3.9
+repeat 3/15 done, load 3.5
+repeat 4/15 done, load 3.6
+repeat 5/15 done, load 3.1
+repeat 6/15 done, load 2.8
+repeat 7/15 done, load 2.3
+repeat 8/15 done, load 2.4
+repeat 9/15 done, load 2.3
+repeat 10/15 done, load 2.2
+repeat 11/15 done, load 2.5
+repeat 12/15 done, load 2.4
+repeat 13/15 done, load 2.4
+repeat 14/15 done, load 2.4
+repeat 15/15 done, load 2.7
+appended 3060 rows to ../results/walle_threshold_f32/rust_linear_fit_sweep.csv
+== done 2026-12-14T15:20:36+02:00 load: 2.54 2.48 2.33 3/10465 2262280
